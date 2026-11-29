@@ -76,6 +76,7 @@ function App() {
   const [emergency, setEmergency] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     const update = () => {
@@ -99,11 +100,15 @@ function App() {
   });
 
   const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, session) => {
-    setSession(session);
-    setAuthLoading(false);
-  });
+  data: { subscription },
+} = supabase.auth.onAuthStateChange((event, session) => {
+  setSession(session);
+  setAuthLoading(false);
+
+  if (event === "PASSWORD_RECOVERY") {
+    setPasswordRecovery(true);
+  }
+});
 
   return () => {
     mounted = false;
@@ -137,9 +142,13 @@ function App() {
     </p>;
   }
 
-  if (!session) {
-    return <Auth />;
-  }
+  if (passwordRecovery) {
+  return <PasswordReset onComplete={() => setPasswordRecovery(false)} />;
+}
+
+if (!session) {
+  return <Auth />;
+}
 
   return (
     <div className="app-shell">
@@ -209,10 +218,10 @@ function App() {
               <Sparkles size={18} />
               2-Minute Support Bridge
             </button>
-            <button onClick={handleLogout}>
-              <LogOut size={18} />
-              Logout
-            </button>
+<button onClick={handleLogout}>
+  <LogOut size={18} />
+  Logout
+</button>
           </div>
         )}
       </header>
@@ -242,37 +251,49 @@ function App() {
   );
 }
 
-
 function Auth() {
   const [email, setEmail] = useState("");
+  const [confirmEmail, setConfirmEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
 
   const handleAuth = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
     setMessage("");
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanConfirmEmail = confirmEmail.trim().toLowerCase();
+
+    if (cleanEmail !== cleanConfirmEmail) {
+      setError("Email addresses do not match.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const { error } = await supabase.auth.signInWithOtp({
-        email,
+        email: cleanEmail,
         options: {
-          emailRedirectTo: window.location.origin,
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/`,
         },
       });
 
       if (error) throw error;
 
+      setLinkSent(true);
       setMessage(
-        "A secure login link has been sent to your email. Please check your inbox."
+        "Sign-in link sent successfully! Please check your email and click the link to access HeartSpace."
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to send the login link. Please try again."
+          : "Unable to send sign-in link. Please try again."
       );
     } finally {
       setLoading(false);
@@ -297,19 +318,18 @@ function Auth() {
         boxShadow: "0 10px 35px rgba(40,80,100,0.10)"
       }}>
         <div style={{ textAlign: "center", marginBottom: "28px" }}>
-        <div className="login-logo">
-    <img
-      src="/heartspace-logo.png"
-      alt="HeartSpace Logo"
-       style={{
-      width: "110px",
-      height: "110px",
-      objectFit: "contain",
-      display: "block",
-      margin: "0 auto 18px"
-       }}
-    />
-  </div>
+          <img
+            src="/heartspace-logo.png"
+            alt="HeartSpace Logo"
+            style={{
+              width: "110px",
+              height: "110px",
+              objectFit: "contain",
+              display: "block",
+              margin: "0 auto 18px"
+            }}
+          />
+
           <h1 style={{ color: "#285d70" }}>Welcome to HeartSpace</h1>
           <p style={{ color: "#71838a" }}>
             Every feeling deserves a place.
@@ -317,13 +337,18 @@ function Auth() {
         </div>
 
         <form onSubmit={handleAuth}>
-          <label htmlFor="auth-email">Your email address</label>
+          <label htmlFor="auth-email">Email Address</label>
 
           <input
             id="auth-email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setLinkSent(false);
+              setMessage("");
+              setError("");
+            }}
             placeholder="Enter your email address"
             required
             autoComplete="email"
@@ -337,12 +362,41 @@ function Auth() {
             }}
           />
 
+          <label htmlFor="confirm-email">Confirm Email Address</label>
+
+          <input
+            id="confirm-email"
+            type="email"
+            value={confirmEmail}
+            onChange={(e) => {
+              setConfirmEmail(e.target.value);
+              setLinkSent(false);
+              setMessage("");
+              setError("");
+            }}
+            placeholder="Re-enter your email address"
+            required
+            autoComplete="email"
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              padding: "14px",
+              margin: "10px 0 20px",
+              border: "1px solid #d5e2e7",
+              borderRadius: "10px"
+            }}
+          />
+
           {error && (
-            <p role="alert" style={{ color: "#c0392b" }}>{error}</p>
+            <p role="alert" style={{ color: "#c0392b" }}>
+              {error}
+            </p>
           )}
 
           {message && (
-            <p role="status" style={{ color: "#28734d" }}>{message}</p>
+            <p role="status" style={{ color: "#28734d" }}>
+              {message}
+            </p>
           )}
 
           <button
@@ -360,18 +414,13 @@ function Auth() {
               cursor: "pointer"
             }}
           >
-            {loading ? "Sending link..." : "Continue with Email"}
+            {loading
+              ? "Sending..."
+              : linkSent
+                ? "Resend Sign-in Link"
+                : "Send Sign-in Link"}
           </button>
         </form>
-
-        <p style={{
-          textAlign: "center",
-          color: "#82949a",
-          fontSize: "13px",
-          marginTop: "22px"
-        }}>
-          No password needed. We'll send you a secure login link. 💙
-        </p>
       </div>
     </section>
   );
