@@ -13,9 +13,6 @@ export default defineConfig(({ mode }) => {
 
   return {
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
-    plugins: [ ... ],
-    resolve: { ... },
-    build: { ... },
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : "/",
     build: {
       sourcemap: emitSourcemaps ? "inline" : false,
