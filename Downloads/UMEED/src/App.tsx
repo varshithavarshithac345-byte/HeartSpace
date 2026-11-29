@@ -1394,7 +1394,11 @@ const loadMyRequests = async () => {
     setRequestsLoading(false);
     return;
   }
+  const { data: authData } = await supabase.auth.getUser();
 
+console.log("CURRENT USER ID:", authData.user?.id);
+console.log("EXPECTED MODERATOR ID:", "a9e14dc5-4ac2-46bf-aaf6-a3bab7b16b71");
+console.log("REQUEST ID:", requestId);
   const { data, error } = await supabase
     .from("circle_join_requests")
     .select("id, status, created_at, circle_id")
@@ -1412,6 +1416,7 @@ const loadMyRequests = async () => {
 useEffect(() => {
   loadMyRequests();
 }, []);
+
 const handleJoin = async () => {
   setJoinLoading(true);
   setJoinError("");
@@ -1427,7 +1432,7 @@ const handleJoin = async () => {
       return;
     }
 
-    // Find the selected circle in Supabase
+    // Find the selected circle
     const { data: circle, error: circleError } = await supabase
       .from("Support Circles")
       .select("id")
@@ -1447,24 +1452,34 @@ const handleJoin = async () => {
         status: "pending",
       });
 
-    if (insertError.code === "23505") {
-  await loadMyRequests();
-  setRequestStatus("pending");
-  return;
-}
+    if (insertError) {
+      if (insertError.code === "23505") {
+        await loadMyRequests();
+        setRequestStatus("pending");
+        return;
+      }
 
+      console.error("FULL SUPABASE ERROR:", insertError);
+      throw new Error(insertError.message);
+    }
+
+    await loadMyRequests();
     setRequestStatus("pending");
+
   } catch (error) {
     console.error("Join request error:", error);
+
     setJoinError(
       error instanceof Error
         ? error.message
         : "Something went wrong. Please try again."
     );
+
   } finally {
     setJoinLoading(false);
   }
 };
+
   return (
     <div className="page connection-page">
       <PageIntro
@@ -2881,24 +2896,39 @@ function ModeratorDashboard() {
     setLoading(false);
   };
 
-  const updateRequest = async (
-    requestId: string,
-    newStatus: "approved" | "rejected"
-  ) => {
-    const { error } = await supabase
-      .from("circle_join_requests")
-      .update({ status: newStatus })
-      .eq("id", requestId);
+  
+const updateRequest = async (
+  requestId: string,
+  newStatus: "approved" | "rejected"
+) => {
+  setError("");
 
-    if (error) {
-      setError(error.message);
-      return;
-    }
+  const { data, error } = await supabase
+    .from("circle_join_requests")
+    .update({ status: newStatus })
+    .eq("id", requestId)
+    .select("id, status")
+    .maybeSingle();
 
-    setRequests((previous) =>
-      previous.filter((request) => request.id !== requestId)
+  if (error) {
+    console.error("UPDATE REQUEST ERROR:", error);
+    setError(error.message);
+    return;
+  }
+
+  if (!data) {
+    setError(
+      "Request was not updated. Check the request ID and Supabase UPDATE permissions."
     );
-  };
+    return;
+  }
+
+  console.log("REQUEST STATUS UPDATED:", data);
+
+  setRequests((previous) =>
+    previous.filter((request) => request.id !== requestId)
+  );
+};
 
   useEffect(() => {
     loadRequests();
