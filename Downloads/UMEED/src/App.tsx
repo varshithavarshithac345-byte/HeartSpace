@@ -10,6 +10,7 @@ import {
   Download,
   Mic,
   MicOff,
+  LogOut,
   Brain,
   BriefcaseBusiness,
   Check,
@@ -109,7 +110,16 @@ function App() {
     subscription.unsubscribe();
   };
 }, []);
+  const handleLogout = async () => {
+  const { error } = await supabase.auth.signOut();
 
+  if (error) {
+    alert("Unable to log out: " + error.message);
+    return;
+  }
+
+  setMenuOpen(false);
+};
   const content: Record<Page, React.ReactNode> = {
     home: <HomePage />,
     bridge: <SupportBridge />,
@@ -166,6 +176,20 @@ function App() {
           <Phone size={16} /> Urgent help
         </button>
         <button
+  onClick={handleLogout}
+  style={{
+    padding: "10px 16px",
+    borderRadius: "10px",
+    border: "1px solid #d5e2e7",
+    background: "#ffffff",
+    color: "#285d70",
+    cursor: "pointer",
+    fontWeight: 600
+  }}
+>
+  <LogOut size={16} /> Logout
+</button>
+        <button
           className="menu-btn"
           onClick={() => setMenuOpen((v) => !v)}
           aria-label="Open navigation"
@@ -184,6 +208,10 @@ function App() {
             <button onClick={() => go("bridge")}>
               <Sparkles size={18} />
               2-Minute Support Bridge
+            </button>
+            <button onClick={handleLogout}>
+              <LogOut size={18} />
+              Logout
             </button>
           </div>
         )}
