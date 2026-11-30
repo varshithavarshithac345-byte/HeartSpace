@@ -1395,10 +1395,6 @@ const loadMyRequests = async () => {
     return;
   }
   const { data: authData } = await supabase.auth.getUser();
-
-console.log("CURRENT USER ID:", authData.user?.id);
-console.log("EXPECTED MODERATOR ID:", "a9e14dc5-4ac2-46bf-aaf6-a3bab7b16b71");
-console.log("REQUEST ID:", requestId);
   const { data, error } = await supabase
     .from("circle_join_requests")
     .select("id, status, created_at, circle_id")
@@ -1417,68 +1413,6 @@ useEffect(() => {
   loadMyRequests();
 }, []);
 
-const handleJoin = async () => {
-  setJoinLoading(true);
-  setJoinError("");
-  setRequestStatus(null);
-
-  try {
-    // Check whether the user is signed in
-    const { data: userData, error: userError } =
-      await supabase.auth.getUser();
-
-    if (userError || !userData.user) {
-      setJoinError("Please sign in before requesting to join a circle.");
-      return;
-    }
-
-    // Find the selected circle
-    const { data: circle, error: circleError } = await supabase
-      .from("Support Circles")
-      .select("id")
-      .eq("name", c[0])
-      .single();
-
-    if (circleError || !circle) {
-      throw new Error("Could not find this support circle.");
-    }
-
-    // Save the join request
-    const { error: insertError } = await supabase
-      .from("circle_join_requests")
-      .insert({
-        circle_id: circle.id,
-        user_id: userData.user.id,
-        status: "pending",
-      });
-
-    if (insertError) {
-      if (insertError.code === "23505") {
-        await loadMyRequests();
-        setRequestStatus("pending");
-        return;
-      }
-
-      console.error("FULL SUPABASE ERROR:", insertError);
-      throw new Error(insertError.message);
-    }
-
-    await loadMyRequests();
-    setRequestStatus("pending");
-
-  } catch (error) {
-    console.error("Join request error:", error);
-
-    setJoinError(
-      error instanceof Error
-        ? error.message
-        : "Something went wrong. Please try again."
-    );
-
-  } finally {
-    setJoinLoading(false);
-  }
-};
 
   return (
     <div className="page connection-page">
