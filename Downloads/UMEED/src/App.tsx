@@ -1413,7 +1413,65 @@ useEffect(() => {
   loadMyRequests();
 }, []);
 
+  const handleJoin = async () => {
+  setJoinLoading(true);
+  setJoinError("");
+  setRequestStatus(null);
 
+  try {
+    const { data: userData, error: userError } =
+      await supabase.auth.getUser();
+
+    if (userError || !userData.user) {
+      setJoinError("Please sign in before requesting to join a circle.");
+      return;
+    }
+
+    const { data: circle, error: circleError } = await supabase
+      .from("Support Circles")
+      .select("id")
+      .eq("name", c[0])
+      .single();
+
+    if (circleError || !circle) {
+      throw new Error("Could not find this support circle.");
+    }
+
+    const { error: insertError } = await supabase
+      .from("circle_join_requests")
+      .insert({
+        circle_id: circle.id,
+        user_id: userData.user.id,
+        status: "pending",
+      });
+
+    if (insertError) {
+      if (insertError.code === "23505") {
+        await loadMyRequests();
+        setRequestStatus("pending");
+        return;
+      }
+
+      console.error("Join request insert error:", insertError);
+      throw new Error(insertError.message);
+    }
+
+    await loadMyRequests();
+    setRequestStatus("pending");
+
+  } catch (error) {
+    console.error("Join request error:", error);
+
+    setJoinError(
+      error instanceof Error
+        ? error.message
+        : "Something went wrong. Please try again."
+    );
+
+  } finally {
+    setJoinLoading(false);
+  }
+};
   return (
     <div className="page connection-page">
       <PageIntro
