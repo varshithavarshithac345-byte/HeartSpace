@@ -299,7 +299,26 @@ function Auth() {
       setLoading(false);
     }
   };
+    const handleGoogleLogin = async () => {
+    setError("");
 
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+
+      if (error) throw error;
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to sign in with Google. Please try again."
+      );
+    }
+  };
   return (
     <section style={{
       minHeight: "100vh",
@@ -420,6 +439,26 @@ function Auth() {
                 ? "Resend Sign-in Link"
                 : "Send Sign-in Link"}
           </button>
+          
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            style={{
+              width: "100%",
+              padding: "14px",
+              marginTop: "15px",
+              border: "1px solid #d5e2e7",
+              borderRadius: "10px",
+              background: "#ffffff",
+              color: "#285d70",
+              fontSize: "16px",
+              fontWeight: 600,
+              cursor: "pointer"
+            }}
+          >
+            Continue with Google
+          </button>
+
         </form>
       </div>
     </section>
